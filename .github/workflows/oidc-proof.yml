@@ -1,0 +1,25 @@
+name: oidc-sub-proof
+on: push
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - name: mint and decode OIDC token
+        run: |
+          set -e
+          T=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=zz-authz-poc" \
+            | python3 -c 'import sys,json;print(json.load(sys.stdin)["value"])')
+          printf '%s' "$T" > /tmp/t
+          python3 -c "
+import base64,json
+p=open('/tmp/t').read().split('.')[1]; p+='='*(-len(p)%4)
+c=json.loads(base64.urlsafe_b64decode(p))
+print('OIDC_SUB=',c['sub'])
+print('OIDC_REF=',c.get('ref'))
+print('OIDC_ENV=',c.get('environment'))
+print('OIDC_AUD=',c.get('aud'))
+"
